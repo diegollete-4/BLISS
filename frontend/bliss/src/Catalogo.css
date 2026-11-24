@@ -163,7 +163,7 @@ body {
   object-fit: cover;
 }
 .t-card__col {
-  flex: 0 1 680px;
+  flex: 0 1 380px;
   min-width: 0;
   margin-left: 96px;
 }
@@ -230,6 +230,10 @@ body {
   height: 38px;
   padding: 0 20px;
   font-size: 15px;
+}
+
+#btnReservar{
+  background: #8ab46b;
 }
 
 /* ---------- Panel de administración y modal ---------- */
@@ -350,6 +354,7 @@ body {
   margin: 0 0 14px;
   font-weight: 600;
   line-height: 1.5;
+  text-align: center;
 }
 .t-modal__nota {
   margin: 4px 0 16px;

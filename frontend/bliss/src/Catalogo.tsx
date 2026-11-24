@@ -294,7 +294,7 @@ function ModalPedido({ productos, carrito, setCarrito, onCrear, onCerrar }: Moda
                   entregarlo en un punto medio.
                 </p>
                 <div className="t-modal__acciones">
-                  <button className="t-btn" type="submit">RESERVAR</button>
+                  <button className="t-btn" id="btnReservar" type="submit">RESERVAR</button>
                   <button className="t-btn t-btn--claro" type="button" onClick={onCerrar}>CERRAR</button>
                 </div>
               </form>
@@ -400,6 +400,7 @@ function Admin({ productos, setProductos, pedidos, setPedidos, config, setConfig
               </div>
             </section>
           ))}
+          
         </>
       )}
 

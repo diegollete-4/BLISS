@@ -19,8 +19,8 @@ interface LoginProps {
 
 const CAMPOS = [
   { name: "nombre", label: "¿Cuál es tu nombre?", type: "text", auto: "name" },
-  { name: "correo", label: "Escríbeme tu correo electrónico:", type: "email", auto: "email" },
-  { name: "telefono", label: "Dime tu número telefónico:", type: "tel", auto: "tel" },
+  { name: "correo", label: "Correo electrónico:", type: "email", auto: "email" },
+  { name: "telefono", label: "Número telefónico:", type: "tel", auto: "tel" },
 ] as const;
 
 // Estrellas del fondo de la tarjeta (x, y en px desde la esquina de la tarjeta; s = tamaño; r = giro)
