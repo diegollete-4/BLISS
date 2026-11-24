@@ -1,207 +1,472 @@
-:root {
-  --rosa-fondo: #ffadc8;
-  --rojo: #d4101a;
-  --rosa-suave: #ffd3e0;
-  --blanco: #ffffff;
-}
+@import url("https://fonts.googleapis.com/css2?family=Open+Sans:wght@400;600;700;800&family=Instrument+Serif&display=swap");
 
 body {
   margin: 0;
-  font-family: "Inter", system-ui, -apple-system, "Segoe UI", Arial, sans-serif;
 }
 
-/* ---------- Fondo ---------- */
-.pagina {
-  position: relative;
+.t-pagina {
+  --rojo: #c22e28;
+  --rojo-claro: #eb473d;
+  --rosa: #f8d5e0;
+  --crema: #fef8d4;
+  --oro: #f8dd4c;
+
   min-height: 100vh;
-  background: var(--rosa-fondo);
-  overflow-x: hidden;
-}
-
-/* Estrella grande fija: se queda quieta al hacer scroll */
-.fondo-star {
-  position: fixed;
-  top: 0;
-  right: -1vw;
-  width: clamp(240px, 42vw, 520px); /* mantiene la proporción 816×787 */
-  height: auto;
-  z-index: 0;
-  pointer-events: none;
-  user-select: none;
-}
-
-/* ---------- Navbar ---------- */
-.nav {
-  position: sticky;
-  top: 0;
-  z-index: 10;
-  display: flex;
-  gap: 12px;
-  flex-wrap: wrap;
-  padding: 12px 16px;
-  background: var(--blanco);
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25);
-}
-.nav a,
-.nav input {
   background: var(--rojo);
-  color: var(--blanco);
-  border: 0;
-  border-radius: 999px;
-  padding: 8px 22px;
-  font: 700 13px/1 inherit;
-  font-family: inherit;
-  text-decoration: none;
-  text-align: center;
+  font-family: "Open Sans", Arial, sans-serif;
+  color: var(--rojo);
 }
-.nav input {
-  flex: 1;
-  min-width: 140px;
-  outline: none;
-}
-.nav input::placeholder {
-  color: var(--blanco);
-  opacity: 1;
+.t-pagina *,
+.t-pagina *::before,
+.t-pagina *::after {
+  box-sizing: border-box;
 }
 
-/* ---------- Lista de tarjetas ---------- */
-.lista {
-  position: relative;
-  z-index: 1;
-  max-width: 920px;
-  margin: 0 auto;
-  padding: 56px 16px 80px;
-  display: flex;
-  flex-direction: column;
-  gap: 24px;
+/* ---------- Marco con líneas crema ---------- */
+.t-marco {
+  min-height: 100vh;
+  margin: 0 clamp(8px, 2.7vw, 35px);
+  border-inline: 3px solid var(--crema);
+}
+.t-seccion {
+  border-bottom: 3px solid var(--crema);
 }
 
-/* ---------- Tarjeta ---------- */
-.postre-card {
-  position: relative;
-  display: flex;
+/* ---------- Navegación ---------- */
+.t-nav {
+  padding: 13px 37px 15px;
+}
+.t-nav__barra {
+  height: 58px;
+  padding: 0 60px 0 51px;
+  display: grid;
+  grid-template-columns: 42px 72fr 174px 144fr 174px 144fr 174px 63fr 42px;
   align-items: center;
-  gap: clamp(14px, 3vw, 32px);
-  padding: 10px clamp(14px, 3vw, 28px) 10px 10px;
-  background: var(--blanco);
-  border-radius: 28px;
-  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.2);
-  overflow: hidden; /* las estrellas no se salen de la tarjeta */
+  background: var(--crema);
+  border-radius: 999px;
 }
+.t-nav__barra > :nth-child(1) { grid-column: 1; }
+.t-nav__barra > :nth-child(2) { grid-column: 3; }
+.t-nav__barra > :nth-child(3) { grid-column: 5; }
+.t-nav__barra > :nth-child(4) { grid-column: 7; }
+.t-nav__barra > :nth-child(5) { grid-column: 9; }
 
-.postre-card__img {
-  position: relative;
-  z-index: 1;
-  flex: none;
-  width: clamp(110px, 24%, 220px);
-  aspect-ratio: 1 / 1.06;
-  background: var(--rosa-suave);
-  border-radius: 4px;
-  overflow: hidden;
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25);
+.t-nav__pill,
+.t-nav__circulo {
+  height: 42px;
   display: grid;
   place-items: center;
-  font-size: 56px;
+  background: var(--rosa);
+  color: var(--rojo-claro);
+  border: 0;
+  border-radius: 999px;
+  font: 700 20px "Open Sans", Arial, sans-serif;
+  text-decoration: none;
+  cursor: pointer;
+  transition: filter 0.15s, transform 0.15s;
 }
-.postre-card__img img {
+.t-nav__pill:hover,
+.t-nav__circulo:hover {
+  filter: brightness(0.96);
+  transform: scale(1.03);
+}
+.t-nav__circulo {
+  position: relative;
+  width: 42px;
+  padding: 0;
+}
+.t-nav__badge {
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 5px;
+  display: grid;
+  place-items: center;
+  background: var(--rojo-claro);
+  color: #fff;
+  border: 2px solid var(--crema);
+  border-radius: 999px;
+  font: 700 11px "Open Sans", Arial, sans-serif;
+}
+
+/* ---------- Banner "Postre de temporada" ---------- */
+.t-banner {
+  min-height: 87px;
+  padding: 0 70px;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+}
+.t-banner__label {
+  color: var(--oro);
+  font-size: 25px;
+  font-weight: 800;
+}
+.t-banner__nombre {
+  color: var(--oro);
+  font: 400 58px/1 "Instrument Serif", Georgia, serif;
+  text-align: center;
+}
+.t-banner__estrellas {
+  display: flex;
+  gap: 20px;
+  justify-self: end;
+  margin-right: 39px;
+  color: var(--oro);
+}
+.t-banner--admin {
+  grid-template-columns: auto 1fr;
+  gap: 20px;
+  padding-block: 14px;
+}
+.t-tabs {
+  justify-self: end;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.t-tabs .t-nav__pill {
+  padding: 0 20px;
+  font-size: 15px;
+}
+.t-tabs .t-nav__pill.on {
+  background: var(--crema);
+  box-shadow: 0 0 0 3px var(--oro);
+}
+
+/* ---------- Tarjeta de postre ---------- */
+.t-fila {
+  padding: 23px 37px 22px;
+}
+.t-card {
+  min-height: 303px;
+  padding: 43px 90px 43px 57px;
+  display: flex;
+  align-items: flex-start;
+  background: var(--rosa);
+  border-radius: 44px;
+}
+.t-card__img {
+  flex: none;
+  width: 217px;
+  aspect-ratio: 1;
+  align-self: center;
+  background: #fff;
+  border-radius: 44px;
+  overflow: hidden;
+}
+.t-card__img img {
   width: 100%;
   height: 100%;
   object-fit: cover;
 }
-
-.postre-card__body {
-  position: relative;
-  z-index: 1;
-  flex: 1;
+.t-card__col {
+  flex: 0 1 680px;
   min-width: 0;
+  margin-left: 96px;
+}
+.t-card__titulo {
+  margin: 0 0 12px 96px;
+  font: 700 31px/38px Arial, Helvetica, sans-serif;
+  color: var(--rojo);
+}
+.t-card__caja {
+  min-height: 117px;
+  display: grid;
+  grid-template-columns: 390px 1fr;
+  align-items: center;
+  background: var(--crema);
+  border-radius: 40px;
+}
+.t-card__desc {
+  margin: 0;
+  padding: 10px 30px;
+  font-size: 17px;
+  line-height: 25px;
+  font-weight: 700;
+  text-align: center;
+}
+.t-card__compra {
+  padding: 8px 0 8px 44px;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 10px;
+  gap: 6px;
+}
+.t-card__precio {
+  font-size: 36px;
+  line-height: 44px;
+  font-weight: 700;
 }
 
-.postre-card__title {
-  margin: 0;
+/* ---------- Botones ---------- */
+.t-btn {
+  min-width: 166px;
+  height: 45px;
+  padding: 0 24px;
+  display: inline-grid;
+  place-items: center;
+  background: var(--rojo-claro);
+  color: #fff;
+  border: 0;
+  border-radius: 999px;
+  font: 700 20px "Open Sans", Arial, sans-serif;
+  text-decoration: none;
+  cursor: pointer;
+  transition: filter 0.15s, transform 0.15s;
+}
+.t-btn:hover {
+  filter: brightness(1.08);
+  transform: scale(1.03);
+}
+.t-btn--claro {
+  background: var(--crema);
+  color: var(--rojo-claro);
+}
+.t-btn--sm {
+  min-width: 0;
+  height: 38px;
+  padding: 0 20px;
+  font-size: 15px;
+}
+
+/* ---------- Panel de administración y modal ---------- */
+.t-panel {
+  padding: 28px 40px;
+  background: var(--rosa);
+  border-radius: 44px;
+}
+.t-panel__titulo,
+.t-modal__titulo {
+  margin: 0 0 16px;
+  font: 700 26px/1.2 Arial, Helvetica, sans-serif;
   color: var(--rojo);
-  text-transform: uppercase;
-  font-size: clamp(20px, 3.4vw, 30px);
-  font-weight: 800;
-  text-align: center;
+}
+.t-panel__prev {
+  height: 90px;
+  margin-top: 10px;
+  border-radius: 16px;
 }
 
-.postre-card__desc {
-  margin: 0;
+.t-campo {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 12px;
+  padding: 12px 22px 14px;
+  background: var(--rojo-claro);
+  border-radius: 36px;
+  color: #fff;
+  font-size: 16px;
+  font-weight: 700;
+  text-align: center;
+}
+.t-campo input,
+.t-campo select {
   width: 100%;
-  box-sizing: border-box;
-  background: var(--rojo);
-  color: var(--blanco);
-  border-radius: 18px;
-  padding: 12px 22px;
-  font-size: clamp(11px, 1.6vw, 13px);
-  text-align: center;
+  height: 34px;
+  padding: 0 14px;
+  background: var(--rosa);
+  color: #5a1a17;
+  border: 0;
+  border-radius: 999px;
+  font: 400 15px "Open Sans", Arial, sans-serif;
+  outline: none;
 }
-
-.postre-card__row {
+.t-campo input:focus,
+.t-campo select:focus {
+  box-shadow: 0 0 0 3px #fff;
+}
+.t-dos {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+.t-check {
   display: flex;
   align-items: center;
-  justify-content: center;
-  gap: clamp(18px, 5vw, 56px);
+  gap: 8px;
+  font-weight: 700;
+}
+
+.t-item {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  padding-block: 18px;
+}
+.t-item__img {
+  flex: none;
+  width: 84px;
+  height: 84px;
+  background: #fff;
+  border-radius: 24px;
+  overflow: hidden;
+}
+.t-item__img img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.t-item__info {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 18px;
+}
+.t-item__acciones,
+.t-modal__acciones {
+  display: flex;
   flex-wrap: wrap;
+  gap: 10px;
+  justify-content: center;
 }
 
-/* Texto blanco con contorno rojo */
-.postre-card__price,
-.postre-card__btn {
-  color: var(--blanco);
-  font-weight: 800;
-  -webkit-text-stroke: 1.5px var(--rojo);
-  paint-order: stroke fill;
+.t-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  overflow: auto;
+  background: rgba(0, 0, 0, 0.55);
 }
-.postre-card__price {
-  font-size: clamp(24px, 4vw, 32px);
+.t-modal__card {
+  width: min(560px, 100%);
+  max-height: 94vh;
+  padding: 30px;
+  overflow: auto;
+  background: var(--rosa);
+  border-radius: 44px;
 }
-.postre-card__btn {
-  background: var(--rosa-suave);
+.t-modal__titulo {
+  text-align: center;
+}
+.t-modal__txt {
+  margin: 0 0 14px;
+  font-weight: 600;
+  line-height: 1.5;
+}
+.t-modal__nota {
+  margin: 4px 0 16px;
+  font-size: 13px;
+  font-weight: 600;
+  text-align: center;
+}
+.t-modal__lista {
+  margin: 0 0 16px;
+  padding: 0;
+  list-style: none;
+}
+.t-modal__lista li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 6px;
+  padding: 9px 18px;
+  background: var(--crema);
+  border-radius: 22px;
+  font-weight: 700;
+}
+.t-modal__cant {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.t-modal__cant button {
+  width: 26px;
+  height: 26px;
+  background: var(--rojo-claro);
+  color: #fff;
   border: 0;
-  border-radius: 18px;
-  padding: 10px 28px;
-  font: 800 clamp(18px, 3vw, 22px) inherit;
-  font-family: inherit;
+  border-radius: 50%;
+  font-weight: 800;
   cursor: pointer;
-  transition: transform 0.15s, filter 0.15s;
 }
-.postre-card__btn:hover {
-  transform: scale(1.05);
-  filter: brightness(0.95);
+.t-modal__total {
+  font-size: 18px;
 }
 
-/* ---------- Estrellas decorativas dentro de la tarjeta ---------- */
-.postre-card__star {
-  position: absolute;
-  z-index: 0;
-  width: clamp(22px, 5vw, 34px);
-  height: auto;
-  transform: translate(-50%, -50%);
-  pointer-events: none;
-  user-select: none;
-}
-/* Posiciones en % de la tarjeta (tomadas de la captura) */
-.pos-a { left: 35%; top: 16%; }
-.pos-b { left: 93.5%; top: 15%; }
-.pos-c { left: 35%; top: 77%; }
-.pos-d { left: 94%; top: 80%; }
-
-/* ---------- Móvil ---------- */
-@media (max-width: 520px) {
-  .postre-card {
+/* ---------- Pantallas medianas y chicas ---------- */
+@media (max-width: 900px) {
+  .t-nav {
+    padding-inline: 12px;
+  }
+  .t-nav__barra {
+    display: flex;
+    justify-content: space-between;
+    gap: 6px;
+    padding: 0 10px;
+  }
+  .t-nav__pill {
+    padding: 0 14px;
+    font-size: 14px;
+  }
+  .t-banner {
+    padding: 14px 20px;
+    grid-template-columns: 1fr;
+    gap: 6px;
+    justify-items: center;
+    text-align: center;
+  }
+  .t-banner__label {
+    font-size: 18px;
+  }
+  .t-banner__nombre {
+    font-size: 44px;
+  }
+  .t-banner__estrellas {
+    justify-self: center;
+    margin-right: 0;
+    gap: 12px;
+  }
+  .t-banner--admin {
+    grid-template-columns: 1fr;
+  }
+  .t-tabs {
+    justify-self: center;
+    justify-content: center;
+  }
+  .t-fila {
+    padding-inline: 14px;
+  }
+  .t-card {
     flex-direction: column;
-    padding: 14px;
+    align-items: center;
+    padding: 28px 20px;
+    gap: 18px;
   }
-  .postre-card__img {
-    width: 62%;
+  .t-card__img {
+    width: min(217px, 70%);
   }
-  .pos-a { left: 12%; top: 8%; }
-  .pos-b { left: 90%; top: 6%; }
-  .pos-c { left: 10%; top: 92%; }
-  .pos-d { left: 92%; top: 94%; }
+  .t-card__col {
+    width: 100%;
+    margin-left: 0;
+  }
+  .t-card__titulo {
+    margin-left: 0;
+    font-size: 24px;
+    text-align: center;
+  }
+  .t-card__caja {
+    grid-template-columns: 1fr;
+    padding-bottom: 14px;
+  }
+  .t-card__compra {
+    padding-left: 0;
+  }
+  .t-panel {
+    padding: 22px 18px;
+  }
+  .t-dos {
+    grid-template-columns: 1fr;
+  }
+  .t-item {
+    flex-wrap: wrap;
+  }
 }
