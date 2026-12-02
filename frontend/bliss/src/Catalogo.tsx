@@ -1,91 +1,48 @@
 import { useEffect, useState } from "react";
-import type { ChangeEvent, FormEvent } from "react";
+import type { ChangeEvent, FormEvent, ReactNode } from "react";
 import "./Catalogo.css";
+import { api, ESTADOS, ErrorApi, mensajeError } from "./api";
+import type { CambiosPedido, DatosNuevoPedido, DatosPostre, EstadoPedido, Pedido, Postre, Usuario } from "./api";
+import { useAuth } from "./auth";
 
 /* =====================  Tipos  ===================== */
-interface Producto {
-  id: string;
-  nombre: string;
-  descripcion: string;
-  precio: number;
-  imagen: string;
-  visible: boolean;
-}
-
-interface ItemPedido {
-  id: string;
-  nombre: string;
-  precio: number;
-  cant: number;
-}
-
-interface Pedido {
-  id: string;
-  creado: number;
-  estado: string;
-  nombre: string;
-  telefono: string;
-  fecha: string;
-  punto: string;
-  notas: string;
-  items: ItemPedido[];
-  total: number;
-}
-
-type DatosPedido = Omit<Pedido, "id" | "creado" | "estado">;
-type FormPedido = Pick<Pedido, "nombre" | "telefono" | "fecha" | "punto" | "notas">;
-type FormProducto = Omit<Producto, "id" | "precio"> & { id: string | null; precio: number | string };
+type FormProducto = Omit<Postre, "id" | "precio"> & { id: string | null; precio: number | string };
 type CarritoMap = Record<string, number>;
 type Pestana = "productos" | "pedidos" | "temporada";
+type Carga = "cargando" | "listo" | "error";
 
-interface Config {
-  temporada: string;
-}
 interface Rutas {
   inicio: string;
   catalogo: string;
   contacto: string;
+  login: string;
 }
 
 /* =====================  Configuración  ===================== */
-const CLAVE_PRODUCTOS = "bliss_productos";
-const CLAVE_PEDIDOS = "bliss_pedidos";
-const CLAVE_CONFIG = "bliss_config";
+const CLAVE_CARRITO = "bliss_carrito";
 const WHATSAPP = "520000000000"; // ← cambia por tu número (con lada de país)
-const ESTADOS: string[] = ["Pendiente de pago", "Pagado", "En preparación", "Listo para entrega", "Entregado", "Cancelado"];
-const LOREM =
-  "Lorem ipsum dolor sit amet, consectetur adipiscing elit. Maecenas massa lorem, efficitur vel efficitur sit amet, rutrum ut nibh.";
-
-const INICIALES: Producto[] = [
-  { id: "p1", nombre: "BUÑUELOS: 6 piezas", descripcion: LOREM, precio: 60, imagen: "", visible: true },
-  { id: "p2", nombre: "BUÑUELOS: 12 piezas", descripcion: LOREM, precio: 105, imagen: "", visible: true },
-];
-
+const RUTAS_POR_DEFECTO: Rutas = { inicio: "/", catalogo: "/catalogo", contacto: "/contacto", login: "/login" };
 const VACIO: FormProducto = { id: null, nombre: "", descripcion: "", precio: "", imagen: "", visible: true };
-const RUTAS_POR_DEFECTO: Rutas = { inicio: "/", catalogo: "/catalogo", contacto: "/contacto" };
 
 /* =====================  Utilidades  ===================== */
-function leer<T>(clave: string, def: T): T {
-  try {
-    const v = localStorage.getItem(clave);
-    return v ? (JSON.parse(v) as T) : def;
-  } catch {
-    return def;
-  }
-}
-
-function guardar(clave: string, valor: unknown): void {
-  try {
-    localStorage.setItem(clave, JSON.stringify(valor));
-  } catch {
-    alert("No se pudo guardar: el almacenamiento del navegador está lleno.");
-  }
-}
-
-const nuevoId = (): string => (crypto.randomUUID ? crypto.randomUUID() : String(Date.now() + Math.random()));
-
 const dinero = (n: number | string): string =>
   "$" + Number(n).toLocaleString("es-MX", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+function leerCarrito(): CarritoMap {
+  try {
+    const v = localStorage.getItem(CLAVE_CARRITO);
+    return v ? (JSON.parse(v) as CarritoMap) : {};
+  } catch {
+    return {};
+  }
+}
+function guardarCarrito(c: CarritoMap): void {
+  try {
+    localStorage.setItem(CLAVE_CARRITO, JSON.stringify(c));
+  } catch {
+    /* sin almacenamiento: el pedido se conserva solo mientras la página siga abierta */
+  }
+}
 
 function reducirImagen(file: File, cb: (dataUrl: string) => void): void {
   const fr = new FileReader();
@@ -173,8 +130,16 @@ function Banner({ titulo, texto }: { titulo: string; texto: string }) {
   );
 }
 
+function Mensaje({ children }: { children: ReactNode }) {
+  return (
+    <section className="t-seccion t-fila">
+      <div className="t-panel t-mensaje">{children}</div>
+    </section>
+  );
+}
+
 /* =====================  Tienda (lo que ve el cliente)  ===================== */
-function TarjetaPostre({ p, onAnadir }: { p: Producto; onAnadir: () => void }) {
+function TarjetaPostre({ p, onAnadir }: { p: Postre; onAnadir: () => void }) {
   return (
     <section className="t-seccion t-fila">
       <article className="t-card">
@@ -195,25 +160,33 @@ function TarjetaPostre({ p, onAnadir }: { p: Producto; onAnadir: () => void }) {
 }
 
 interface ModalPedidoProps {
-  productos: Producto[];
+  productos: Postre[];
   carrito: CarritoMap;
   setCarrito: (c: CarritoMap) => void;
-  onCrear: (d: DatosPedido) => void;
+  usuario: Usuario | null;
+  rutaLogin: string;
+  onCrear: (d: DatosNuevoPedido) => Promise<Pedido>;
   onCerrar: () => void;
 }
 
-function ModalPedido({ productos, carrito, setCarrito, onCrear, onCerrar }: ModalPedidoProps) {
-  const [form, setForm] = useState<FormPedido>({ nombre: "", telefono: "", fecha: "", punto: "", notas: "" });
+function ModalPedido({ productos, carrito, setCarrito, usuario, rutaLogin, onCrear, onCerrar }: ModalPedidoProps) {
+  const { salir } = useAuth();
+  const [form, setForm] = useState({
+    nombre: usuario?.nombre ?? "",
+    telefono: usuario?.telefono ?? "",
+    fecha: "",
+    punto: "",
+    notas: "",
+  });
   const [listo, setListo] = useState<{ total: number; nombre: string } | null>(null);
+  const [error, setError] = useState<string>("");
+  const [enviando, setEnviando] = useState<boolean>(false);
 
-  const items: ItemPedido[] = Object.entries(carrito)
-    .map(([id, cant]): ItemPedido | null => {
-      const p = productos.find((x) => x.id === id);
-      return p ? { id, nombre: p.nombre, precio: p.precio, cant } : null;
-    })
-    .filter((i): i is ItemPedido => i !== null);
-
-  const total = items.reduce((a, i) => a + i.precio * i.cant, 0);
+  const items = Object.entries(carrito).flatMap(([id, cantidad]) => {
+    const p = productos.find((x) => x.id === id);
+    return p ? [{ id, nombre: p.nombre, precio: p.precio, cantidad }] : [];
+  });
+  const total = items.reduce((a, i) => a + i.precio * i.cantidad, 0);
   const minimo = new Date(Date.now() + 2 * 864e5).toISOString().slice(0, 10);
 
   const cambiar = (e: ChangeEvent<HTMLInputElement>) => setForm({ ...form, [e.target.name]: e.target.value });
@@ -226,10 +199,26 @@ function ModalPedido({ productos, carrito, setCarrito, onCrear, onCerrar }: Moda
     setCarrito(c);
   };
 
-  const enviar = (e: FormEvent<HTMLFormElement>) => {
+  const enviar = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    onCrear({ ...form, items, total });
-    setListo({ total, nombre: form.nombre });
+    setError("");
+    setEnviando(true);
+    try {
+      const pedido = await onCrear({
+        nombre: form.nombre,
+        telefono: form.telefono,
+        fecha_entrega: form.fecha,
+        punto_entrega: form.punto,
+        notas: form.notas,
+        items: items.map((i) => ({ postre_id: i.id, cantidad: i.cantidad })),
+      });
+      setListo({ total: pedido.total, nombre: pedido.nombre_cliente });
+    } catch (err) {
+      if (err instanceof ErrorApi && err.estado === 401) salir(); // la sesión expiró
+      setError(mensajeError(err));
+    } finally {
+      setEnviando(false);
+    }
   };
 
   return (
@@ -274,29 +263,43 @@ function ModalPedido({ productos, carrito, setCarrito, onCrear, onCerrar }: Moda
                       <span>{i.nombre}</span>
                       <span className="t-modal__cant">
                         <button type="button" onClick={() => mover(i.id, -1)}>−</button>
-                        {i.cant}
+                        {i.cantidad}
                         <button type="button" onClick={() => mover(i.id, 1)}>+</button>
                       </span>
-                      <b>{dinero(i.precio * i.cant)}</b>
+                      <b>{dinero(i.precio * i.cantidad)}</b>
                     </li>
                   ))}
                   <li className="t-modal__total"><span>Total</span><b>{dinero(total)}</b></li>
                 </ul>
-                <label className="t-campo"><span>Tu nombre</span><input name="nombre" required value={form.nombre} onChange={cambiar} /></label>
-                <label className="t-campo"><span>Teléfono / WhatsApp</span><input name="telefono" type="tel" required value={form.telefono} onChange={cambiar} /></label>
-                <div className="t-dos">
-                  <label className="t-campo"><span>Fecha de entrega</span><input name="fecha" type="date" min={minimo} required value={form.fecha} onChange={cambiar} /></label>
-                  <label className="t-campo"><span>Punto medio sugerido</span><input name="punto" required value={form.punto} onChange={cambiar} /></label>
-                </div>
-                <label className="t-campo"><span>Notas (opcional)</span><input name="notas" value={form.notas} onChange={cambiar} /></label>
-                <p className="t-modal__nota">
-                  No hay envío a domicilio. Tu pedido se prepara en 1 o 2 días tras confirmar el pago y te contactamos para
-                  entregarlo en un punto medio.
-                </p>
-                <div className="t-modal__acciones">
-                  <button className="t-btn" id="btnReservar" type="submit">RESERVAR</button>
-                  <button className="t-btn t-btn--claro" type="button" onClick={onCerrar}>CERRAR</button>
-                </div>
+
+                {!usuario ? (
+                  <>
+                    <p className="t-modal__txt">Para reservar necesitas iniciar sesión. Tu pedido se conserva.</p>
+                    <div className="t-modal__acciones">
+                      <a className="t-btn" href={rutaLogin}>INICIAR SESIÓN</a>
+                      <button className="t-btn t-btn--claro" type="button" onClick={onCerrar}>CERRAR</button>
+                    </div>
+                  </>
+                ) : (
+                  <>
+                    <label className="t-campo"><span>Tu nombre</span><input name="nombre" required value={form.nombre} onChange={cambiar} /></label>
+                    <label className="t-campo"><span>Teléfono / WhatsApp</span><input name="telefono" type="tel" required value={form.telefono} onChange={cambiar} /></label>
+                    <div className="t-dos">
+                      <label className="t-campo"><span>Fecha de entrega</span><input name="fecha" type="date" min={minimo} required value={form.fecha} onChange={cambiar} /></label>
+                      <label className="t-campo"><span>Punto medio sugerido</span><input name="punto" required value={form.punto} onChange={cambiar} /></label>
+                    </div>
+                    <label className="t-campo"><span>Notas (opcional)</span><input name="notas" value={form.notas} onChange={cambiar} /></label>
+                    <p className="t-modal__nota">
+                      No hay envío a domicilio. Tu pedido se prepara en 1 o 2 días tras confirmar el pago y te contactamos para
+                      entregarlo en un punto medio.
+                    </p>
+                    {error && <p className="t-aviso" role="alert">{error}</p>}
+                    <div className="t-modal__acciones">
+                      <button className="t-btn" type="submit" disabled={enviando}>{enviando ? "ENVIANDO…" : "RESERVAR"}</button>
+                      <button className="t-btn t-btn--claro" type="button" onClick={onCerrar}>CERRAR</button>
+                    </div>
+                  </>
+                )}
               </form>
             )}
           </>
@@ -307,47 +310,144 @@ function ModalPedido({ productos, carrito, setCarrito, onCrear, onCerrar }: Moda
 }
 
 /* =====================  Administración (CRUD)  ===================== */
-interface AdminProps {
-  productos: Producto[];
-  setProductos: (p: Producto[]) => void;
-  pedidos: Pedido[];
-  setPedidos: (p: Pedido[]) => void;
-  config: Config;
-  setConfig: (c: Config) => void;
+interface PedidoAdminProps {
+  pedido: Pedido;
+  onCambio: (c: CambiosPedido) => void;
+  onEliminar: () => void;
 }
 
-function Admin({ productos, setProductos, pedidos, setPedidos, config, setConfig }: AdminProps) {
+function PedidoAdmin({ pedido: o, onCambio, onEliminar }: PedidoAdminProps) {
+  const [punto, setPunto] = useState<string>(o.punto_entrega);
+  return (
+    <section className="t-seccion t-fila">
+      <div className="t-panel">
+        <h2 className="t-panel__titulo">{o.nombre_cliente} · {dinero(o.total)}</h2>
+        <p className="t-modal__txt">
+          Tel. {o.telefono} · Creado {new Date(o.creado_en).toLocaleString("es-MX")}
+          {o.notas ? ` · Notas: ${o.notas}` : ""}
+        </p>
+        <ul className="t-modal__lista">
+          {o.items.map((i) => (
+            <li key={i.id}><span>{i.cantidad} × {i.nombre}</span><b>{dinero(i.precio * i.cantidad)}</b></li>
+          ))}
+        </ul>
+        <div className="t-dos">
+          <label className="t-campo">
+            <span>Fecha de entrega</span>
+            <input type="date" value={o.fecha_entrega} onChange={(e) => e.target.value && onCambio({ fecha_entrega: e.target.value })} />
+          </label>
+          <label className="t-campo">
+            <span>Punto medio</span>
+            <input
+              value={punto}
+              onChange={(e) => setPunto(e.target.value)}
+              onBlur={() => punto.trim() && punto !== o.punto_entrega && onCambio({ punto_entrega: punto })}
+            />
+          </label>
+        </div>
+        <label className="t-campo">
+          <span>Estado</span>
+          <select value={o.estado} onChange={(e) => onCambio({ estado: e.target.value as EstadoPedido })}>
+            {ESTADOS.map((s) => <option key={s.valor} value={s.valor}>{s.etiqueta}</option>)}
+          </select>
+        </label>
+        <div className="t-modal__acciones">
+          <a className="t-btn t-btn--sm" target="_blank" rel="noopener noreferrer" href={`https://wa.me/${o.telefono.replace(/\D/g, "")}`}>CONTACTAR</a>
+          <button className="t-btn t-btn--sm t-btn--claro" onClick={onEliminar}>ELIMINAR</button>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function Admin() {
+  const { salir } = useAuth();
   const [tab, setTab] = useState<Pestana>("productos");
+  const [productos, setProductos] = useState<Postre[]>([]);
+  const [pedidos, setPedidos] = useState<Pedido[]>([]);
+  const [temporada, setTemporada] = useState<string>("");
   const [form, setForm] = useState<FormProducto>(VACIO);
+  const [aviso, setAviso] = useState<string>("");
+  const [cargando, setCargando] = useState<boolean>(true);
+
+  useEffect(() => {
+    Promise.all([api.postresAdmin(), api.pedidos(), api.temporada()])
+      .then(([ps, os, t]) => {
+        setProductos(ps);
+        setPedidos(os);
+        setTemporada(t);
+      })
+      .catch((e: unknown) => setAviso(mensajeError(e)))
+      .finally(() => setCargando(false));
+  }, []);
+
+  // Ejecuta una acción contra la API y muestra el error si algo falla
+  const ejecutar = async (accion: () => Promise<void>) => {
+    setAviso("");
+    try {
+      await accion();
+    } catch (e) {
+      setAviso(mensajeError(e));
+    }
+  };
 
   const cambiar = (e: ChangeEvent<HTMLInputElement>) => {
     const { name, value, type, checked } = e.target;
     setForm({ ...form, [name]: type === "checkbox" ? checked : value });
   };
 
-  const guardarProducto = (e: FormEvent<HTMLFormElement>) => {
-    e.preventDefault();
-    const datos: Producto = { ...form, id: form.id ?? nuevoId(), precio: parseFloat(String(form.precio)) };
-    if (form.id) setProductos(productos.map((p) => (p.id === form.id ? datos : p)));
-    else setProductos([...productos, datos]);
-    setForm(VACIO);
-  };
-
-  const eliminarProducto = (id: string) => {
-    if (window.confirm("¿Eliminar este postre?")) setProductos(productos.filter((p) => p.id !== id));
-  };
-
-  const actualizarPedido = (id: string, campos: Partial<Pedido>) =>
-    setPedidos(pedidos.map((o) => (o.id === id ? { ...o, ...campos } : o)));
-
-  const eliminarPedido = (id: string) => {
-    if (window.confirm("¿Eliminar este pedido?")) setPedidos(pedidos.filter((o) => o.id !== id));
-  };
-
   const subirFoto = (e: ChangeEvent<HTMLInputElement>) => {
     const archivo = e.target.files?.[0];
     if (archivo) reducirImagen(archivo, (img) => setForm((f) => ({ ...f, imagen: img })));
   };
+
+  const guardarProducto = (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    const datos: DatosPostre = {
+      nombre: form.nombre,
+      descripcion: form.descripcion,
+      precio: parseFloat(String(form.precio)),
+      imagen: form.imagen,
+      visible: form.visible,
+    };
+    void ejecutar(async () => {
+      if (form.id) {
+        const p = await api.editarPostre(form.id, datos);
+        setProductos((ps) => ps.map((x) => (x.id === p.id ? p : x)));
+      } else {
+        const p = await api.crearPostre(datos);
+        setProductos((ps) => [...ps, p]);
+      }
+      setForm(VACIO);
+    });
+  };
+
+  const eliminarProducto = (id: string) => {
+    if (!window.confirm("¿Eliminar este postre?")) return;
+    void ejecutar(async () => {
+      await api.borrarPostre(id);
+      setProductos((ps) => ps.filter((p) => p.id !== id));
+    });
+  };
+
+  const cambiarPedido = (id: string, cambios: CambiosPedido) =>
+    void ejecutar(async () => {
+      const p = await api.actualizarPedido(id, cambios);
+      setPedidos((os) => os.map((x) => (x.id === id ? p : x)));
+    });
+
+  const eliminarPedido = (id: string) => {
+    if (!window.confirm("¿Eliminar este pedido?")) return;
+    void ejecutar(async () => {
+      await api.borrarPedido(id);
+      setPedidos((os) => os.filter((o) => o.id !== id));
+    });
+  };
+
+  const guardarTemporada = () =>
+    void ejecutar(async () => {
+      setTemporada(await api.guardarTemporada(temporada));
+    });
 
   const tabs: [Pestana, string][] = [
     ["productos", "PRODUCTOS"],
@@ -363,10 +463,14 @@ function Admin({ productos, setProductos, pedidos, setPedidos, config, setConfig
           {tabs.map(([k, t]) => (
             <button key={k} className={`t-nav__pill ${tab === k ? "on" : ""}`} onClick={() => setTab(k)}>{t}</button>
           ))}
+          <button className="t-nav__pill" onClick={salir}>SALIR</button>
         </span>
       </section>
 
-      {tab === "productos" && (
+      {aviso && <Mensaje><p className="t-aviso" role="alert">{aviso}</p></Mensaje>}
+      {cargando && <Mensaje>Cargando…</Mensaje>}
+
+      {!cargando && tab === "productos" && (
         <>
           <section className="t-seccion t-fila">
             <form className="t-panel" onSubmit={guardarProducto}>
@@ -400,54 +504,34 @@ function Admin({ productos, setProductos, pedidos, setPedidos, config, setConfig
               </div>
             </section>
           ))}
-          
         </>
       )}
 
-      {tab === "pedidos" &&
+      {!cargando && tab === "pedidos" &&
         (pedidos.length === 0 ? (
-          <section className="t-seccion t-fila"><div className="t-panel"><p className="t-modal__txt">Aún no hay pedidos.</p></div></section>
+          <Mensaje>Aún no hay pedidos.</Mensaje>
         ) : (
-          [...pedidos].reverse().map((o) => (
-            <section className="t-seccion t-fila" key={o.id}>
-              <div className="t-panel">
-                <h2 className="t-panel__titulo">{o.nombre} · {dinero(o.total)}</h2>
-                <p className="t-modal__txt">
-                  Tel. {o.telefono} · Creado {new Date(o.creado).toLocaleString("es-MX")}
-                  {o.notas ? ` · Notas: ${o.notas}` : ""}
-                </p>
-                <ul className="t-modal__lista">
-                  {o.items.map((i) => (
-                    <li key={i.id}><span>{i.cant} × {i.nombre}</span><b>{dinero(i.precio * i.cant)}</b></li>
-                  ))}
-                </ul>
-                <div className="t-dos">
-                  <label className="t-campo"><span>Fecha de entrega</span><input type="date" value={o.fecha} onChange={(e) => actualizarPedido(o.id, { fecha: e.target.value })} /></label>
-                  <label className="t-campo"><span>Punto medio</span><input value={o.punto} onChange={(e) => actualizarPedido(o.id, { punto: e.target.value })} /></label>
-                </div>
-                <label className="t-campo">
-                  <span>Estado</span>
-                  <select value={o.estado} onChange={(e) => actualizarPedido(o.id, { estado: e.target.value })}>
-                    {ESTADOS.map((s) => <option key={s}>{s}</option>)}
-                  </select>
-                </label>
-                <div className="t-modal__acciones">
-                  <a className="t-btn t-btn--sm" target="_blank" rel="noopener noreferrer" href={`https://wa.me/${String(o.telefono).replace(/\D/g, "")}`}>CONTACTAR</a>
-                  <button className="t-btn t-btn--sm t-btn--claro" onClick={() => eliminarPedido(o.id)}>ELIMINAR</button>
-                </div>
-              </div>
-            </section>
+          pedidos.map((o) => (
+            <PedidoAdmin
+              key={`${o.id}-${o.estado}-${o.fecha_entrega}`}
+              pedido={o}
+              onCambio={(c) => cambiarPedido(o.id, c)}
+              onEliminar={() => eliminarPedido(o.id)}
+            />
           ))
         ))}
 
-      {tab === "temporada" && (
+      {!cargando && tab === "temporada" && (
         <section className="t-seccion t-fila">
           <div className="t-panel">
             <h2 className="t-panel__titulo">POSTRE DE TEMPORADA</h2>
             <label className="t-campo">
               <span>Nombre que aparece en el banner (vacío = ocultar)</span>
-              <input value={config.temporada} onChange={(e) => setConfig({ ...config, temporada: e.target.value })} />
+              <input value={temporada} onChange={(e) => setTemporada(e.target.value)} />
             </label>
+            <div className="t-modal__acciones">
+              <button className="t-btn" onClick={guardarTemporada}>GUARDAR</button>
+            </div>
           </div>
         </section>
       )}
@@ -457,44 +541,81 @@ function Admin({ productos, setProductos, pedidos, setPedidos, config, setConfig
 
 /* =====================  Página completa  ===================== */
 export default function Catalogo({ rutas = RUTAS_POR_DEFECTO }: { rutas?: Rutas }) {
-  const hash = useHash();
-  const [productos, setProductos] = useState<Producto[]>(() => leer<Producto[]>(CLAVE_PRODUCTOS, INICIALES));
-  const [pedidos, setPedidos] = useState<Pedido[]>(() => leer<Pedido[]>(CLAVE_PEDIDOS, []));
-  const [config, setConfig] = useState<Config>(() => leer<Config>(CLAVE_CONFIG, { temporada: "Buñuelos" }));
-  const [carrito, setCarrito] = useState<CarritoMap>({});
+  const esAdmin = useHash() === "#admin";
+  const { usuario, cargando: validandoSesion } = useAuth();
+
+  const [productos, setProductos] = useState<Postre[]>([]);
+  const [temporada, setTemporada] = useState<string>("");
+  const [carga, setCarga] = useState<Carga>("cargando");
+  const [carrito, setCarrito] = useState<CarritoMap>(leerCarrito);
   const [abierto, setAbierto] = useState<boolean>(false);
 
-  useEffect(() => guardar(CLAVE_PRODUCTOS, productos), [productos]);
-  useEffect(() => guardar(CLAVE_PEDIDOS, pedidos), [pedidos]);
-  useEffect(() => guardar(CLAVE_CONFIG, config), [config]);
+  const cargar = () => {
+    Promise.all([api.postres(), api.temporada()])
+      .then(([ps, t]) => {
+        setProductos(ps);
+        setTemporada(t);
+        setCarga("listo");
+      })
+      .catch(() => setCarga("error"));
+  };
 
-  const cantidad = Object.values(carrito).reduce((a, b) => a + b, 0);
+  // La tienda se vuelve a cargar cada vez que se sale del panel de administración
+  useEffect(() => {
+    if (!esAdmin) cargar();
+  }, [esAdmin]);
+
+  useEffect(() => guardarCarrito(carrito), [carrito]);
+
+  const cantidad = Object.entries(carrito)
+    .filter(([id]) => productos.some((p) => p.id === id))
+    .reduce((a, [, n]) => a + n, 0);
+
   const anadir = (id: string) => setCarrito((c) => ({ ...c, [id]: (c[id] || 0) + 1 }));
 
-  const crearPedido = (d: DatosPedido) => {
-    setPedidos((o) => [...o, { id: nuevoId(), creado: Date.now(), estado: ESTADOS[0], ...d }]);
+  const crearPedido = async (d: DatosNuevoPedido): Promise<Pedido> => {
+    const pedido = await api.crearPedido(d);
     setCarrito({});
+    return pedido;
   };
+
+  let contenido: ReactNode;
+  if (esAdmin) {
+    if (validandoSesion) contenido = <Mensaje>Cargando…</Mensaje>;
+    else if (usuario?.rol !== "admin")
+      contenido = (
+        <Mensaje>
+          <p>Esta sección es solo para administración. Inicia sesión con tu cuenta de Google autorizada.</p>
+          <a className="t-btn" href={rutas.login}>INICIAR SESIÓN</a>
+        </Mensaje>
+      );
+    else contenido = <Admin />;
+  } else if (carga === "cargando") {
+    contenido = <Mensaje>Cargando postres…</Mensaje>;
+  } else if (carga === "error") {
+    contenido = (
+      <Mensaje>
+        <p>No pudimos cargar los postres. Revisa tu conexión e inténtalo de nuevo.</p>
+        <button className="t-btn" onClick={() => { setCarga("cargando"); cargar(); }}>REINTENTAR</button>
+      </Mensaje>
+    );
+  } else {
+    contenido = (
+      <>
+        {temporada.trim() && <Banner titulo="POSTRE DE TEMPORADA:" texto={temporada} />}
+        {productos.length === 0 && <Mensaje>Por ahora no hay postres disponibles.</Mensaje>}
+        {productos.map((p) => (
+          <TarjetaPostre key={p.id} p={p} onAnadir={() => anadir(p.id)} />
+        ))}
+      </>
+    );
+  }
 
   return (
     <div className="t-pagina">
       <div className="t-marco">
         <Nav rutas={rutas} cantidad={cantidad} onCarrito={() => setAbierto(true)} />
-
-        {hash === "#admin" ? (
-          <Admin
-            productos={productos} setProductos={setProductos}
-            pedidos={pedidos} setPedidos={setPedidos}
-            config={config} setConfig={setConfig}
-          />
-        ) : (
-          <>
-            {config.temporada.trim() && <Banner titulo="POSTRE DE TEMPORADA:" texto={config.temporada} />}
-            {productos.filter((p) => p.visible).map((p) => (
-              <TarjetaPostre key={p.id} p={p} onAnadir={() => anadir(p.id)} />
-            ))}
-          </>
-        )}
+        {contenido}
       </div>
 
       {abierto && (
@@ -502,6 +623,8 @@ export default function Catalogo({ rutas = RUTAS_POR_DEFECTO }: { rutas?: Rutas 
           productos={productos}
           carrito={carrito}
           setCarrito={setCarrito}
+          usuario={usuario}
+          rutaLogin={rutas.login}
           onCrear={crearPedido}
           onCerrar={() => setAbierto(false)}
         />
