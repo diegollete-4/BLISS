@@ -1,9 +1,3 @@
-@import url("https://fonts.googleapis.com/css2?family=Open+Sans:wght@400;600;700;800&family=Instrument+Serif&display=swap");
-
-body {
-  margin: 0;
-}
-
 .t-pagina {
   --rojo: #c22e28;
   --rojo-claro: #eb473d;
@@ -497,4 +491,13 @@ body {
   opacity: 0.6;
   cursor: default;
   transform: none;
+}
+.t-link {
+  padding: 0;
+  background: none;
+  border: 0;
+  color: inherit;
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
 }

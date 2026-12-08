@@ -1,38 +1,42 @@
-import { useState } from "react";
+import { useSyncExternalStore } from "react";
 import Login from "./Login";
 import Catalogo from "./Catalogo";
+import { AuthProvider } from "./AuthProvider";
+import { useAuth } from "./auth";
+
+// Rutas con "#" para que funcionen sin configurar el servidor:
+//   "#/"       tienda (pública)
+//   "#/login"  inicio de sesión
+//   "#/admin"  panel de administración (pide sesión de administrador)
+type Ruta = "tienda" | "login" | "admin";
+
+const suscribir = (aviso: () => void) => {
+  window.addEventListener("hashchange", aviso);
+  return () => window.removeEventListener("hashchange", aviso);
+};
+const leerHash = () => window.location.hash;
+const aRuta = (hash: string): Ruta => (hash === "#/login" ? "login" : hash === "#/admin" ? "admin" : "tienda");
+const irATienda = () => {
+  window.location.hash = "#/";
+};
+
+function Pantallas() {
+  const ruta = aRuta(useSyncExternalStore(suscribir, leerHash));
+  const { usuario, cargando } = useAuth();
+
+  if (cargando) return <p className="app-cargando">Cargando…</p>;
+
+  // Ver el catálogo no requiere sesión; solo reservar y el panel de administración.
+  // Desde "#/login" se vuelve a la tienda al entrar; desde "#/admin" se queda en el panel.
+  if (!usuario && ruta !== "tienda") return <Login onListo={ruta === "login" ? irATienda : undefined} />;
+
+  return <Catalogo admin={ruta === "admin"} />;
+}
 
 export default function App() {
-  // Estado para saber si el usuario ya inició sesión.
-  // Empieza en 'false' para que lo primero en mostrarse sea el Login.
-  const [isLoggedIn, setIsLoggedIn] = useState(false);
-
-  // Datos del usuario (opcional, por si quieres guardar su nombre)
-  const [usuario, setUsuario] = useState(null);
-
-  const handleLoginSubmit = (datos) => {
-    console.log("Datos de login:", datos);
-    setUsuario(datos);
-    setIsLoggedIn(true); // Cambia el estado a verdadero para mostrar el catálogo
-  };
-
-  const handleGoogleLogin = () => {
-    console.log("Accediendo con Google...");
-    setIsLoggedIn(true);
-  };
-
   return (
-    <>
-      {!isLoggedIn ? (
-        // Si NO ha iniciado sesión, mostramos tu componente Login
-        <Login 
-          onSubmit={handleLoginSubmit} 
-          onGoogle={handleGoogleLogin} 
-        />
-      ) : (
-        // Si YA inició sesión, mostramos tu componente Catalogo
-        <Catalogo />
-      )}
-    </>
+    <AuthProvider>
+      <Pantallas />
+    </AuthProvider>
   );
 }

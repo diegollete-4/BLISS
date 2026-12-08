@@ -20,11 +20,25 @@ interface Rutas {
 
 /* =====================  Configuración  ===================== */
 const CLAVE_CARRITO = "bliss_carrito";
+const CLAVE_VOLVER = "bliss_abrir_pedido"; // recuerda reabrir el pedido al volver del login
 const WHATSAPP = "520000000000"; // ← cambia por tu número (con lada de país)
-const RUTAS_POR_DEFECTO: Rutas = { inicio: "/", catalogo: "/catalogo", contacto: "/contacto", login: "/login" };
+const RUTAS_POR_DEFECTO: Rutas = {
+  inicio: "#/",
+  catalogo: "#/",
+  contacto: `https://wa.me/${WHATSAPP}`, // todavía no existe una página de contacto: abre WhatsApp
+  login: "#/login",
+};
+const externo = (href: string) => (/^https?:/.test(href) ? { target: "_blank", rel: "noopener noreferrer" } : {});
 const VACIO: FormProducto = { id: null, nombre: "", descripcion: "", precio: "", imagen: "", visible: true };
 
 /* =====================  Utilidades  ===================== */
+// Hoy + 2 días en hora local (toISOString usa UTC y por la tarde/noche daría un día de más)
+function fechaMinima(): string {
+  const d = new Date();
+  d.setDate(d.getDate() + 2);
+  const dos = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${dos(d.getMonth() + 1)}-${dos(d.getDate())}`;
+}
 const dinero = (n: number | string): string =>
   "$" + Number(n).toLocaleString("es-MX", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
@@ -44,6 +58,28 @@ function guardarCarrito(c: CarritoMap): void {
   }
 }
 
+function marcarVolver(): void {
+  try {
+    sessionStorage.setItem(CLAVE_VOLVER, "1");
+  } catch {
+    /* sin almacenamiento: el pedido se conserva, pero hay que abrirlo a mano */
+  }
+}
+function debeReabrir(): boolean {
+  try {
+    return sessionStorage.getItem(CLAVE_VOLVER) !== null;
+  } catch {
+    return false;
+  }
+}
+function quitarMarca(): void {
+  try {
+    sessionStorage.removeItem(CLAVE_VOLVER);
+  } catch {
+    /* nada que quitar */
+  }
+}
+
 function reducirImagen(file: File, cb: (dataUrl: string) => void): void {
   const fr = new FileReader();
   fr.onload = () => {
@@ -59,16 +95,6 @@ function reducirImagen(file: File, cb: (dataUrl: string) => void): void {
     img.src = fr.result as string;
   };
   fr.readAsDataURL(file);
-}
-
-function useHash(): string {
-  const [h, setH] = useState<string>(window.location.hash);
-  useEffect(() => {
-    const f = () => setH(window.location.hash);
-    window.addEventListener("hashchange", f);
-    return () => window.removeEventListener("hashchange", f);
-  }, []);
-  return h;
 }
 
 /* =====================  Íconos  ===================== */
@@ -106,7 +132,7 @@ function Nav({ rutas, cantidad, onCarrito }: NavProps) {
         </a>
         <a className="t-nav__pill" href={rutas.inicio}>INICIO</a>
         <a className="t-nav__pill" href={rutas.catalogo}>CATALOGO</a>
-        <a className="t-nav__pill" href={rutas.contacto}>CONTACTO</a>
+        <a className="t-nav__pill" href={rutas.contacto} {...externo(rutas.contacto)}>CONTACTO</a>
         <button className="t-nav__circulo t-nav__carrito" onClick={onCarrito} aria-label="Ver mi pedido">
           <IconoCarrito />
           {cantidad > 0 && <span className="t-nav__badge">{cantidad}</span>}
@@ -187,7 +213,7 @@ function ModalPedido({ productos, carrito, setCarrito, usuario, rutaLogin, onCre
     return p ? [{ id, nombre: p.nombre, precio: p.precio, cantidad }] : [];
   });
   const total = items.reduce((a, i) => a + i.precio * i.cantidad, 0);
-  const minimo = new Date(Date.now() + 2 * 864e5).toISOString().slice(0, 10);
+  const [minimo] = useState<string>(fechaMinima);
 
   const cambiar = (e: ChangeEvent<HTMLInputElement>) => setForm({ ...form, [e.target.name]: e.target.value });
 
@@ -276,7 +302,7 @@ function ModalPedido({ productos, carrito, setCarrito, usuario, rutaLogin, onCre
                   <>
                     <p className="t-modal__txt">Para reservar necesitas iniciar sesión. Tu pedido se conserva.</p>
                     <div className="t-modal__acciones">
-                      <a className="t-btn" href={rutaLogin}>INICIAR SESIÓN</a>
+                      <a className="t-btn" href={rutaLogin} onClick={marcarVolver}>INICIAR SESIÓN</a>
                       <button className="t-btn t-btn--claro" type="button" onClick={onCerrar}>CERRAR</button>
                     </div>
                   </>
@@ -292,6 +318,10 @@ function ModalPedido({ productos, carrito, setCarrito, usuario, rutaLogin, onCre
                     <p className="t-modal__nota">
                       No hay envío a domicilio. Tu pedido se prepara en 1 o 2 días tras confirmar el pago y te contactamos para
                       entregarlo en un punto medio.
+                    </p>
+                    <p className="t-modal__nota">
+                      Sesión: {usuario.correo} ·{" "}
+                      <button type="button" className="t-link" onClick={salir}>Salir</button>
                     </p>
                     {error && <p className="t-aviso" role="alert">{error}</p>}
                     <div className="t-modal__acciones">
@@ -540,15 +570,16 @@ function Admin() {
 }
 
 /* =====================  Página completa  ===================== */
-export default function Catalogo({ rutas = RUTAS_POR_DEFECTO }: { rutas?: Rutas }) {
-  const esAdmin = useHash() === "#admin";
-  const { usuario, cargando: validandoSesion } = useAuth();
+export default function Catalogo({ rutas = RUTAS_POR_DEFECTO, admin = false }: { rutas?: Rutas; admin?: boolean }) {
+  const esAdmin = admin;
+  const { usuario, cargando: validandoSesion, salir } = useAuth();
 
   const [productos, setProductos] = useState<Postre[]>([]);
   const [temporada, setTemporada] = useState<string>("");
   const [carga, setCarga] = useState<Carga>("cargando");
   const [carrito, setCarrito] = useState<CarritoMap>(leerCarrito);
-  const [abierto, setAbierto] = useState<boolean>(false);
+  // Si venía de iniciar sesión desde el pedido, se vuelve a abrir con su carrito intacto
+  const [abierto, setAbierto] = useState<boolean>(() => usuario !== null && debeReabrir());
 
   const cargar = () => {
     Promise.all([api.postres(), api.temporada()])
@@ -566,6 +597,7 @@ export default function Catalogo({ rutas = RUTAS_POR_DEFECTO }: { rutas?: Rutas 
   }, [esAdmin]);
 
   useEffect(() => guardarCarrito(carrito), [carrito]);
+  useEffect(() => quitarMarca(), []);
 
   const cantidad = Object.entries(carrito)
     .filter(([id]) => productos.some((p) => p.id === id))
@@ -585,8 +617,11 @@ export default function Catalogo({ rutas = RUTAS_POR_DEFECTO }: { rutas?: Rutas 
     else if (usuario?.rol !== "admin")
       contenido = (
         <Mensaje>
-          <p>Esta sección es solo para administración. Inicia sesión con tu cuenta de Google autorizada.</p>
-          <a className="t-btn" href={rutas.login}>INICIAR SESIÓN</a>
+          <p>Esta sección es solo para administración. Entra con una cuenta de Google autorizada.</p>
+          <div className="t-modal__acciones">
+            <a className="t-btn" href={rutas.catalogo}>VOLVER</a>
+            <button className="t-btn t-btn--claro" onClick={salir}>CAMBIAR CUENTA</button>
+          </div>
         </Mensaje>
       );
     else contenido = <Admin />;
