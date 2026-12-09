@@ -21,6 +21,7 @@ CREATE TABLE usuarios (
   telefono       text CHECK (telefono ~ '^[0-9+() -]{7,20}$'),   -- null si entró con Google y aún no lo da
   google_id      text UNIQUE,                                     -- null si se registró con el formulario
   rol            text NOT NULL DEFAULT 'cliente' CHECK (rol IN ('cliente', 'admin')),
+  sesion         integer NOT NULL DEFAULT 0,                      -- sube cuando hay que invalidar los tokens anteriores
   creado_en      timestamptz NOT NULL DEFAULT now(),
   actualizado_en timestamptz NOT NULL DEFAULT now()
 );
